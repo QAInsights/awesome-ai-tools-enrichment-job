@@ -150,6 +150,7 @@ LOCAL_HINT = re.compile(
     r"\b(local(ly|-first)?|offline|self-host(ed)?|air-gap(ped)?|on-device|ollama|llama\.cpp|lm studio)\b",
     re.IGNORECASE,
 )
+PAID_AMOUNT = re.compile(r"\$\s*(?!0+(?:\.0+)?(?![\d.]))\d[\d,]*(?:\.\d+)?")
 
 
 def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> bool:
@@ -168,6 +169,10 @@ def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> boo
     if previous.get("pricing") in VALID_PRICING and data.get("pricing") not in VALID_PRICING:
         return True
     if not new or (has_priced_plans(old) and not has_priced_plans(new)):
+        return True
+    # The directory also parses prose prices like "Pro costs $20/month".
+    # Reformatting a single paid plan must not hide the loss of another.
+    if len(PAID_AMOUNT.findall(new)) < len(PAID_AMOUNT.findall(old)):
         return True
     return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
 
