@@ -118,6 +118,39 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricingDetail": "Pro ($25/mo)."}
         self.assertEqual(carry_over(dict(fresh), {"pricingDetail": "Pro ($20/mo)."}), fresh)
 
+    def test_keeps_pricing_and_verdict_when_terms_disappear(self):
+        for detail in (
+            "Pro ($17/month annually or $20/month).",
+            "Pro ($20/month) with credits, or use your own API keys.",
+            "Free self-hosting under MIT. Pro ($20/month).",
+        ):
+            with self.subTest(detail=detail):
+                previous = {"pricing": "freemium", "pricingDetail": detail, "verdict": "Published."}
+                fresh = {
+                    "pricing": "freemium",
+                    "pricingDetail": "Pro ($20/month).",
+                    "verdict": "New price.",
+                    "description": "New description.",
+                }
+                self.assertEqual(carry_over(fresh, previous), {**previous, "description": "New description."})
+
+    def test_rejected_pricing_alone_does_not_advance_the_date(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro ($20/month).", "lastUpdated": "2026-11-25"}
+        fresh = {**previous, "pricingDetail": "", "lastUpdated": "2026-12-15"}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_preserves_credit_billing_when_a_plan_list_changes_the_tier(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro costs $0.012 per credit."}
+        fresh = {"pricing": "freemium", "pricingDetail": "Pro ($30/month)."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_preserves_local_support_in_the_stack_matcher_preview(self):
+        previous = {"description": "Runs locally.", "tags": ["cli"]}
+        fresh = {"description": "Long paragraph. " * 12 + "Runs locally.", "tags": ["editor"]}
+        self.assertEqual(carry_over(dict(fresh), previous), previous)
+        fresh["tags"] = ["Ollama"]
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
     def test_keeps_published_pricing_text_when_new_text_is_empty(self):
         previous = {"pricingDetail": "Free and open source; you pay your model provider."}
         for empty in ("", "  ", None):

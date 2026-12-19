@@ -122,25 +122,71 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
     return bool(previous) and (previous.get("curated") is True or bool(previous.get("status")))
 
 
+# These qualifications affect the site's plan calculator, pricing pages and comparisons.
+PRICING_TERMS = (
+    r"\bannual|\byearly",
+    r"\bBYOK\b|own (?:API )?keys?|(?:model|LLM) provider",
+    r"\b(?:usage|credits?|tokens?)\b",
+    r"\bopen[- ]source\b",
+    r"\b(?:licen[cs]e|MIT|Apache|A?GPL|BSD|MPL)\b",
+    r"\blocal models?\b|self-host",
+    r"\bincluded (?:in|with)\b",
+)
+LOCAL_HINT = re.compile(
+    r"\b(local(ly|-first)?|offline|self-host(ed)?|air-gap(ped)?|on-device|ollama|llama\.cpp|lm studio)\b",
+    re.IGNORECASE,
+)
+
+
+def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> bool:
+    old = str(previous.get("pricingDetail") or "").strip()
+    new = str(data.get("pricingDetail") or "").strip()
+    if not old:
+        return False
+    if data.get("pricing") == "free" and previous.get("pricing") in ("paid", "freemium"):
+        # Do not reintroduce paid plans when a product becomes free.
+        return False
+    if data.get("pricing") == "free" and previous.get("pricing") == "open-source":
+        return not new
+    if previous.get("pricing") in VALID_PRICING and data.get("pricing") != previous["pricing"]:
+        return True
+    if not new or has_priced_plans(old) != has_priced_plans(new):
+        return True
+    return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
+
+
+def has_local_hint(profile: Dict[str, Any]) -> bool:
+    # The stack matcher only sees the description preview and tags.
+    preview = " ".join(str(profile.get("description") or "").split())
+    if len(preview) > 140:
+        preview = preview[:139].rsplit(" ", 1)[0]
+    tags = profile.get("tags") or []
+    return bool(LOCAL_HINT.search(" ".join([preview, *map(str, tags)])))
+
+
 def carry_over(data: Dict[str, Any], previous: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """Keep hand-curated fields, the published name and company, open-source pricing, published pricing text the new profile left empty, and priced plans a still-paid tool's new text dropped."""
+    """Preserve curated fields and context used by pricing and recommendation pages."""
     if not previous:
         return data
     for field in CURATED_FIELDS + IDENTITY_FIELDS:
         if previous.get(field):
             data[field] = previous[field]
-    became_free = data.get("pricing") == "free" and previous.get("pricing") in ("paid", "freemium")
-    if not str(data.get("pricingDetail") or "").strip() and previous.get("pricingDetail") and not became_free:
-        data["pricingDetail"] = previous["pricingDetail"]
-    elif (
-        data.get("pricing") != "free"
-        and has_priced_plans(previous.get("pricingDetail"))
-        and not has_priced_plans(data.get("pricingDetail"))
-    ):
-        data["pricingDetail"] = previous["pricingDetail"]
+    if loses_pricing_context(data, previous):
+        # Verdicts often quote plan names and prices.
+        for field in ("pricing", "pricingDetail", "verdict"):
+            if field in previous:
+                data[field] = previous[field]
+    if has_local_hint(previous) and not has_local_hint(data):
+        for field in ("description", "tags"):
+            if field in previous:
+                data[field] = previous[field]
     if previous.get("pricing") == "open-source":
         data["pricing"] = "open-source"
+    if previous.get("lastUpdated") and {**data, "lastUpdated": previous["lastUpdated"]} == previous:
+        return previous
     return data
+
+
 CODE_HOSTS = {"github.com", "gitlab.com", "bitbucket.org", "huggingface.co", "codeberg.org"}
 
 
