@@ -127,6 +127,9 @@ PRICING_TERMS = (
     r"\bannual|\byearly",
     r"\bBYOK\b|own (?:API )?keys?|(?:model|LLM) provider",
     r"\b(?:usage|credits?|tokens?)\b",
+    r"\b(?:limits?|limited|up to)\b",
+    r"\b(?:beta|trial)\b",
+    r"\b(?:bring[- ]your[- ]own|pay[- ]as[- ]you[- ]go)\b",
     r"\bopen[- ]source\b",
     r"\b(?:licen[cs]e|MIT|Apache|A?GPL|BSD|MPL)\b",
     r"\blocal models?\b|self-host",
@@ -150,7 +153,7 @@ def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> boo
         return not new
     if previous.get("pricing") in VALID_PRICING and data.get("pricing") not in VALID_PRICING:
         return True
-    if not new or has_priced_plans(old) != has_priced_plans(new):
+    if not new or (has_priced_plans(old) and not has_priced_plans(new)):
         return True
     return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
 
