@@ -166,6 +166,7 @@ class CarryOverTest(unittest.TestCase):
         for charge in (
             "Usage credits are billed separately.",
             "Credits are billed through your coding agent.",
+            "Extra credits are charged after the allowance runs out.",
             "Buy additional usage credits.",
         ):
             with self.subTest(charge=charge):

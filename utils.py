@@ -141,9 +141,9 @@ USAGE_CREDITS = re.compile(r"\busage[\s-]+(credits?)\b", re.IGNORECASE)
 CREDIT_PAYMENT = (
     r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more|prepaid)\s+)?credits?\b"
     r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also)\s+)*"
-    r"(?:sold|purchased|bought|costs? extra|billed(?! against\b)"
+    r"(?:sold|purchased|bought|costs? extra|(?:billed|charged)(?! against\b)"
     r"|(?:available )?for (?:purchase|(?:an? )?(?:extra |additional )?(?:fee|charge))"
-    r"|charged separately|separately (?:billed|charged|purchased|sold|bought))\b"
+    r"|separately (?:billed|charged|purchased|sold|bought))\b"
 )
 PRICING_TERMS = (
     r"\bannual|\byearly",
