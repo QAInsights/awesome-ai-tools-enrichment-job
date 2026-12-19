@@ -160,6 +160,7 @@ class CarryOverTest(unittest.TestCase):
         previous = {"description": "Runs locally.", "tags": ["cli"]}
         fresh = {"description": "Long paragraph. " * 12 + "Runs locally.", "tags": ["editor"]}
         self.assertEqual(carry_over(dict(fresh), previous), previous)
+        self.assertEqual(carry_over(dict(fresh), previous, catalog_notes="Self-hosted CLI"), fresh)
         fresh["tags"] = ["Ollama"]
         self.assertEqual(carry_over(dict(fresh), previous), fresh)
 

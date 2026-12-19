@@ -57,6 +57,17 @@ def parse_tool_urls(readme: str) -> Dict[str, str]:
     return urls
 
 
+def parse_tool_notes(readme: str) -> dict[tuple[str, str], str]:
+    """The stack matcher also searches the notes column of the catalog."""
+    notes = {}
+    for row in readme.splitlines():
+        match = README_TOOL_LINK.match(row)
+        if match:
+            company, _, rest = row[match.end():].partition("|")
+            notes[(match[1].strip(), company.strip())] = rest.partition("|")[0].strip()
+    return notes
+
+
 IDENTITY_RULE = (
     "Search results may include unrelated products, projects or domains that share this tool's name. "
     "Describe only the tool made by the named company"
@@ -167,7 +178,9 @@ def has_local_hint(profile: Dict[str, Any]) -> bool:
     return bool(LOCAL_HINT.search(" ".join([preview, *map(str, tags)])))
 
 
-def carry_over(data: Dict[str, Any], previous: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def carry_over(
+    data: Dict[str, Any], previous: Optional[Dict[str, Any]], catalog_notes: str = ""
+) -> Dict[str, Any]:
     """Preserve curated fields and context used by pricing and recommendation pages."""
     if not previous:
         return data
@@ -179,7 +192,7 @@ def carry_over(data: Dict[str, Any], previous: Optional[Dict[str, Any]]) -> Dict
         for field in ("pricing", "pricingDetail", "verdict"):
             if field in previous:
                 data[field] = previous[field]
-    if has_local_hint(previous) and not has_local_hint(data):
+    if not LOCAL_HINT.search(catalog_notes) and has_local_hint(previous) and not has_local_hint(data):
         for field in ("description", "tags"):
             if field in previous:
                 data[field] = previous[field]
