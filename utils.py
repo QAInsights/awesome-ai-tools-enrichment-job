@@ -136,14 +136,19 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
 # These qualifications affect the site's plan calculator, pricing pages and comparisons.
 PRICING_TERMS = (
     r"\bannual|\byearly",
-    r"\bBYOK\b|own (?:API )?keys?|(?:model|LLM) provider",
-    r"\b(?:usage|credits?|tokens?)\b",
+    r"\bBYOK\b|bring[- ]your[- ]own|own (?:API )?keys?",
+    r"\b(?:model|LLM) provider",
+    r"\busage\b",
+    r"\bcredits?\b",
+    r"\btokens?\b",
     r"\b(?:limits?|limited|up to)\b",
-    r"\b(?:beta|trial)\b",
-    r"\b(?:bring[- ]your[- ]own|pay[- ]as[- ]you[- ]go)\b",
+    r"\bbeta\b",
+    r"\btrial\b",
+    r"\bpay[- ]as[- ]you[- ]go\b",
     r"\bopen[- ]source\b",
     r"\b(?:licen[cs]e|MIT|Apache|A?GPL|BSD|MPL)\b",
-    r"\blocal models?\b|self-host",
+    r"\blocal models?\b",
+    r"self-host",
     r"\bincluded (?:in|with)\b",
 )
 LOCAL_HINT = re.compile(

@@ -156,6 +156,12 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
         self.assertEqual(carry_over(fresh, previous), previous)
 
+    def test_distinct_billing_terms_do_not_substitute_for_each_other(self):
+        for old, new in [("Free trial", "Free beta"), ("Bring-your-own-key", "Pay-as-you-go")]:
+            with self.subTest(old=old):
+                previous = {"pricingDetail": old}
+                self.assertEqual(carry_over({"pricingDetail": new}, previous), previous)
+
     def test_accepts_a_newly_published_plan_price(self):
         previous = {"pricing": "paid", "pricingDetail": "Contact sales."}
         fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
