@@ -167,6 +167,7 @@ class CarryOverTest(unittest.TestCase):
             "Usage credits are billed separately.",
             "Credits are billed through your coding agent.",
             "Credits are charged to your credit card.",
+            "Extra credits are charged to your balance due.",
             "Extra credits are charged after the allowance runs out.",
             "Buy additional usage credits.",
         ):
