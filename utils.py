@@ -136,12 +136,16 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
 
 # These qualifications affect the site's plan calculator, pricing pages and comparisons.
 USAGE_CREDITS = re.compile(r"\busage[\s-]+(credits?)\b", re.IGNORECASE)
-# Only explicit payment terms count. Charging credits against a balance
-# describes consumption of an allowance, even when the allowance is free.
+# The billing target distinguishes spending an allowance from charging a card.
+CREDIT_DEBIT_TARGET = (
+    r"\s+(?:against|to|from)\s+"
+    r"(?:(?:the|your|an|included|remaining|monthly|free|prepaid|credit|plan)\s+)*"
+    r"(?:balance|allowance|quota|credits)\b"
+)
 CREDIT_PAYMENT = (
     r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more|prepaid)\s+)?credits?\b"
     r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also)\s+)*"
-    r"(?:sold|purchased|bought|costs? extra|(?:billed|charged)(?! against\b)"
+    rf"(?:sold|purchased|bought|costs? extra|(?:billed|charged)(?!{CREDIT_DEBIT_TARGET})"
     r"|(?:available )?for (?:purchase(?!\s+of\b)|(?:an? )?(?:extra |additional )?(?:fee|charge))"
     r"|separately (?:billed|charged|purchased|sold|bought))\b"
 )

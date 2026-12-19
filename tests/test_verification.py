@@ -166,6 +166,7 @@ class CarryOverTest(unittest.TestCase):
         for charge in (
             "Usage credits are billed separately.",
             "Credits are billed through your coding agent.",
+            "Credits are charged to your credit card.",
             "Extra credits are charged after the allowance runs out.",
             "Buy additional usage credits.",
         ):
@@ -176,11 +177,13 @@ class CarryOverTest(unittest.TestCase):
 
     def test_credit_fee_is_independent_of_included_balance_debits(self):
         fee = {"pricingDetail": "Pro ($20/mo). Additional credits are available for a fee."}
-        debit = {"pricingDetail": "Pro ($25/mo). Credits will be charged against the included balance."}
         included = {"pricingDetail": "Pro ($30/mo) includes 100 credits."}
         self.assertEqual(carry_over(dict(included), fee), fee)
-        self.assertEqual(carry_over(dict(debit), fee), fee)
-        self.assertEqual(carry_over(dict(included), debit), included)
+        for target in ("against the included balance", "to the included balance", "to your monthly allowance"):
+            with self.subTest(target=target):
+                debit = {"pricingDetail": f"Pro ($25/mo). Credits are charged {target}."}
+                self.assertEqual(carry_over(dict(debit), fee), fee)
+                self.assertEqual(carry_over(dict(included), debit), included)
 
     def test_explicit_credit_fee_allows_reworded_billing(self):
         previous = {"pricingDetail": "Pro ($20/mo). Credits are billed separately."}
