@@ -144,6 +144,11 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricing": "freemium", "pricingDetail": "Pro ($30/month)."}
         self.assertEqual(carry_over(fresh, previous), previous)
 
+    def test_accepts_an_added_free_tier_with_existing_terms(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
+        fresh = {"pricing": "freemium", "pricingDetail": "Free starter, Pro ($30/month)."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
     def test_preserves_local_support_in_the_stack_matcher_preview(self):
         previous = {"description": "Runs locally.", "tags": ["cli"]}
         fresh = {"description": "Long paragraph. " * 12 + "Runs locally.", "tags": ["editor"]}
