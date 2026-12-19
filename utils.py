@@ -142,7 +142,7 @@ CREDIT_PAYMENT = (
     r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more|prepaid)\s+)?credits?\b"
     r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also)\s+)*"
     r"(?:sold|purchased|bought|costs? extra|(?:billed|charged)(?! against\b)"
-    r"|(?:available )?for (?:purchase|(?:an? )?(?:extra |additional )?(?:fee|charge))"
+    r"|(?:available )?for (?:purchase(?!\s+of\b)|(?:an? )?(?:extra |additional )?(?:fee|charge))"
     r"|separately (?:billed|charged|purchased|sold|bought))\b"
 )
 PRICING_TERMS = (
