@@ -163,11 +163,28 @@ class CarryOverTest(unittest.TestCase):
         self.assertEqual(carry_over({"pricingDetail": "Pro ($25/mo)."}, previous), previous)
 
     def test_included_credits_do_not_replace_separate_credit_charges(self):
-        for charge in ("Usage credits are billed separately.", "Buy additional usage credits."):
+        for charge in (
+            "Usage credits are billed separately.",
+            "Credits are billed through your coding agent.",
+            "Buy additional usage credits.",
+        ):
             with self.subTest(charge=charge):
                 previous = {"pricingDetail": f"Pro ($20/mo) includes 100 credits. {charge}"}
                 fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits."}
                 self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_credit_fee_is_independent_of_included_balance_debits(self):
+        fee = {"pricingDetail": "Pro ($20/mo). Additional credits are available for a fee."}
+        debit = {"pricingDetail": "Pro ($25/mo). Credits will be charged against the included balance."}
+        included = {"pricingDetail": "Pro ($30/mo) includes 100 credits."}
+        self.assertEqual(carry_over(dict(included), fee), fee)
+        self.assertEqual(carry_over(dict(debit), fee), fee)
+        self.assertEqual(carry_over(dict(included), debit), included)
+
+    def test_explicit_credit_fee_allows_reworded_billing(self):
+        previous = {"pricingDetail": "Pro ($20/mo). Credits are billed separately."}
+        fresh = {"pricingDetail": "Pro ($25/mo). Additional credits are available for a fee."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
 
     def test_included_bonus_credits_are_not_a_charge(self):
         previous = {"pricingDetail": "Pro ($20/mo) includes 100 additional credits."}

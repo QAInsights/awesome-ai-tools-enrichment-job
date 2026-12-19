@@ -136,16 +136,22 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
 
 # These qualifications affect the site's plan calculator, pricing pages and comparisons.
 USAGE_CREDITS = re.compile(r"\busage[\s-]+(credits?)\b", re.IGNORECASE)
+# Only explicit payment terms count. Charging credits against a balance
+# describes consumption of an allowance, even when the allowance is free.
+CREDIT_PAYMENT = (
+    r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more|prepaid)\s+)?credits?\b"
+    r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also)\s+)*"
+    r"(?:sold|purchased|bought|costs? extra|billed(?! against\b)"
+    r"|(?:available )?for (?:purchase|(?:an? )?(?:extra |additional )?(?:fee|charge))"
+    r"|charged separately|separately (?:billed|charged|purchased|sold|bought))\b"
+)
 PRICING_TERMS = (
     r"\bannual|\byearly",
     r"\bBYOK\b|bring[- ]your[- ]own|own (?:API )?keys?",
     r"\b(?:model|LLM) provider",
     r"\busage\b",
     r"\bcredits?\b",
-    # Require a payment term. Extra credits can also be included in the plan.
-    r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more)\s+)?credits?\b"
-    r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also|separately)\s+)*"
-    r"(?:billed|charged|sold|purchased|bought|costs? extra)\b",
+    CREDIT_PAYMENT,
     r"\btokens?\b",
     r"\b(?:limits?|limited|up to)\b",
     r"\bbeta\b",
