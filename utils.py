@@ -135,13 +135,16 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
 
 
 # These qualifications affect the site's plan calculator, pricing pages and comparisons.
+USAGE_CREDITS = re.compile(r"\busage[\s-]+(credits?)\b", re.IGNORECASE)
 PRICING_TERMS = (
     r"\bannual|\byearly",
     r"\bBYOK\b|bring[- ]your[- ]own|own (?:API )?keys?",
     r"\b(?:model|LLM) provider",
-    # "Usage credits" and "credits" describe the same allowance.
-    r"\busage\b(?![\s-]+credits?\b)",
+    r"\busage\b",
     r"\bcredits?\b",
+    # Included credits do not cover separate purchases or overage charges.
+    r"\b(?:extra|additional|paid|buy|purchase|pay for) credits?\b"
+    r"|\bcredits? (?:are |is |can be )?(?:billed|charged|sold|purchased|costs? extra)\b",
     r"\btokens?\b",
     r"\b(?:limits?|limited|up to)\b",
     r"\bbeta\b",
@@ -186,6 +189,9 @@ def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> boo
     # Reformatting a single paid plan must not hide the loss of another.
     if paid_amount_count(new) < paid_amount_count(old):
         return True
+    # Normalize the unit while retaining the surrounding billing terms.
+    old = USAGE_CREDITS.sub(r"\1", old)
+    new = USAGE_CREDITS.sub(r"\1", new)
     return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
 
 
