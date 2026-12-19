@@ -162,6 +162,9 @@ def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> boo
         return False
     if data.get("pricing") == "free" and previous.get("pricing") == "open-source":
         return not new
+    # A list of paid plans alone is insufficient evidence that free access ended.
+    if previous.get("pricing") in ("free", "freemium") and data.get("pricing") == "paid":
+        return True
     if previous.get("pricing") in VALID_PRICING and data.get("pricing") not in VALID_PRICING:
         return True
     if not new or (has_priced_plans(old) and not has_priced_plans(new)):

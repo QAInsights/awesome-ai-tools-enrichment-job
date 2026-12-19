@@ -151,6 +151,11 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricing": "freemium", "pricingDetail": "Free starter, Pro ($30/month)."}
         self.assertEqual(carry_over(dict(fresh), previous), fresh)
 
+    def test_paid_only_summary_does_not_remove_the_free_tier(self):
+        previous = {"pricing": "freemium", "pricingDetail": "Free starter, Pro ($30/month)."}
+        fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
     def test_accepts_a_newly_published_plan_price(self):
         previous = {"pricing": "paid", "pricingDetail": "Contact sales."}
         fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
