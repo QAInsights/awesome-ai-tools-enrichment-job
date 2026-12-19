@@ -118,6 +118,140 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricingDetail": "Pro ($25/mo)."}
         self.assertEqual(carry_over(dict(fresh), {"pricingDetail": "Pro ($20/mo)."}), fresh)
 
+    def test_keeps_pricing_and_verdict_when_terms_disappear(self):
+        for detail in (
+            "Pro ($17/month annually or $20/month).",
+            "Pro ($20/month) with credits, or use your own API keys.",
+            "Free self-hosting under MIT. Pro ($20/month).",
+            "Free tier limited to 100 scans per month.",
+            "Free trial for 14 days.",
+        ):
+            with self.subTest(detail=detail):
+                previous = {"pricing": "freemium", "pricingDetail": detail, "verdict": "Published."}
+                fresh = {
+                    "pricing": "freemium",
+                    "pricingDetail": "Pro ($20/month).",
+                    "verdict": "New price.",
+                    "description": "New description.",
+                }
+                self.assertEqual(carry_over(fresh, previous), {**previous, "description": "New description."})
+
+    def test_rejected_pricing_alone_does_not_advance_the_date(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro ($20/month).", "lastUpdated": "2026-11-25"}
+        fresh = {**previous, "pricingDetail": "", "lastUpdated": "2026-12-15"}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_preserves_credit_billing_when_a_plan_list_changes_the_tier(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro costs $0.012 per credit."}
+        fresh = {"pricing": "freemium", "pricingDetail": "Pro ($30/month)."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_accepts_an_added_free_tier_with_existing_terms(self):
+        previous = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
+        fresh = {"pricing": "freemium", "pricingDetail": "Free starter, Pro ($30/month)."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_paid_only_summary_does_not_remove_the_free_tier(self):
+        previous = {"pricing": "freemium", "pricingDetail": "Free starter, Pro ($30/month)."}
+        fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_credit_wording_does_not_block_new_paid_price(self):
+        previous = {"pricingDetail": "Pro ($20/mo) with 100 usage credits."}
+        fresh = {"pricingDetail": "Pro ($25/mo) with 100 credits."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+        self.assertEqual(carry_over({"pricingDetail": "Pro ($25/mo)."}, previous), previous)
+
+    def test_included_credits_do_not_replace_separate_credit_charges(self):
+        for charge in (
+            "Usage credits are billed separately.",
+            "Credits are billed through your coding agent.",
+            "Credits are charged to your credit card.",
+            "Extra credits are charged to your balance due.",
+            "Extra credits are charged after the allowance runs out.",
+            "Buy additional usage credits.",
+        ):
+            with self.subTest(charge=charge):
+                previous = {"pricingDetail": f"Pro ($20/mo) includes 100 credits. {charge}"}
+                fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits."}
+                self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_credit_fee_is_independent_of_included_balance_debits(self):
+        fee = {"pricingDetail": "Pro ($20/mo). Additional credits are available for a fee."}
+        included = {"pricingDetail": "Pro ($30/mo) includes 100 credits."}
+        self.assertEqual(carry_over(dict(included), fee), fee)
+        for target in ("against the included balance", "to the included balance", "to your monthly allowance"):
+            with self.subTest(target=target):
+                debit = {"pricingDetail": f"Pro ($25/mo). Credits are charged {target}."}
+                self.assertEqual(carry_over(dict(debit), fee), fee)
+                self.assertEqual(carry_over(dict(included), debit), included)
+
+    def test_explicit_credit_fee_allows_reworded_billing(self):
+        previous = {"pricingDetail": "Pro ($20/mo). Credits are billed separately."}
+        fresh = {"pricingDetail": "Pro ($25/mo). Additional credits are available for a fee."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_spending_credits_on_add_ons_does_not_imply_credits_are_for_sale(self):
+        previous = {"pricingDetail": "Pro ($20/mo). Extra credits are available for purchase."}
+        fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits for purchase of add-ons."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_included_bonus_credits_are_not_a_charge(self):
+        previous = {"pricingDetail": "Pro ($20/mo) includes 100 additional credits."}
+        fresh = {"pricingDetail": "Pro ($25/mo) includes 100 more credits."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_purchase_terms_survive_changes_in_auxiliary_verbs(self):
+        previous = {"pricingDetail": "Pro ($20/mo). Credits can be purchased separately."}
+        fresh = {"pricingDetail": "Pro ($25/mo). Credits may be purchased separately."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+        self.assertEqual(carry_over({"pricingDetail": "Pro ($30/mo) includes credits."}, fresh), fresh)
+
+    def test_equivalent_credit_charges_allow_a_price_update(self):
+        previous = {"pricingDetail": "Pro ($20/mo) includes 100 credits. Usage credits cost extra."}
+        fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits. Additional credits are billed separately."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_credit_allowance_does_not_replace_usage_billing(self):
+        previous = {"pricingDetail": "Pro ($20/mo) with 100 credits and usage-based overages."}
+        fresh = {"pricingDetail": "Pro ($25/mo) with 100 credits."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_distinct_billing_terms_do_not_substitute_for_each_other(self):
+        for old, new in [("Free trial", "Free beta"), ("Bring-your-own-key", "Pay-as-you-go")]:
+            with self.subTest(old=old):
+                previous = {"pricingDetail": old}
+                self.assertEqual(carry_over({"pricingDetail": new}, previous), previous)
+
+    def test_accepts_a_newly_published_plan_price(self):
+        previous = {"pricing": "paid", "pricingDetail": "Contact sales."}
+        fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_free_price_punctuation_does_not_block_new_paid_price(self):
+        for price in ("$0.", "$0.00."):
+            with self.subTest(price=price):
+                previous = {"pricingDetail": f"Free at {price} Pro ($20/mo)."}
+                fresh = {"pricingDetail": "Free $0/month, Pro ($25/mo)."}
+                self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_fractional_prices_still_count(self):
+        previous = {"pricingDetail": "Pro ($20/month) plus $0.012 per request."}
+        self.assertEqual(carry_over({"pricingDetail": "Pro ($25/month)."}, previous), previous)
+
+    def test_prose_prices_survive_a_partial_plan_list(self):
+        previous = {"pricingDetail": "Pro costs $20/month and Team costs $35/month."}
+        fresh = {"pricingDetail": "Free ($0/month), Pro ($25/month)."}
+        self.assertEqual(carry_over(fresh, previous), previous)
+
+    def test_preserves_local_support_in_the_stack_matcher_preview(self):
+        previous = {"description": "Runs locally.", "tags": ["cli"]}
+        fresh = {"description": "Long paragraph. " * 12 + "Runs locally.", "tags": ["editor"]}
+        self.assertEqual(carry_over(dict(fresh), previous), previous)
+        self.assertEqual(carry_over(dict(fresh), previous, catalog_notes="Self-hosted CLI"), fresh)
+        fresh["tags"] = ["Ollama"]
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
     def test_keeps_published_pricing_text_when_new_text_is_empty(self):
         previous = {"pricingDetail": "Free and open source; you pay your model provider."}
         for empty in ("", "  ", None):

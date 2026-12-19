@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlparse
 
@@ -55,6 +56,17 @@ def parse_tool_urls(readme: str) -> Dict[str, str]:
     for name, url in README_TOOL_LINK.findall(readme):
         urls.setdefault(name.strip().lower(), url)
     return urls
+
+
+def parse_tool_notes(readme: str) -> dict[tuple[str, str], str]:
+    """The stack matcher also searches the notes column of the catalog."""
+    notes = {}
+    for row in readme.splitlines():
+        match = README_TOOL_LINK.match(row)
+        if match:
+            company, _, rest = row[match.end():].partition("|")
+            notes[(match[1].strip(), company.strip())] = rest.partition("|")[0].strip()
+    return notes
 
 
 IDENTITY_RULE = (
@@ -122,25 +134,112 @@ def is_locked(previous: Optional[Dict[str, Any]]) -> bool:
     return bool(previous) and (previous.get("curated") is True or bool(previous.get("status")))
 
 
-def carry_over(data: Dict[str, Any], previous: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """Keep hand-curated fields, the published name and company, open-source pricing, published pricing text the new profile left empty, and priced plans a still-paid tool's new text dropped."""
+# These qualifications affect the site's plan calculator, pricing pages and comparisons.
+USAGE_CREDITS = re.compile(r"\busage[\s-]+(credits?)\b", re.IGNORECASE)
+# A balance can be an invoice total. Only a stated allowance implies a debit.
+CREDIT_DEBIT_TARGET = (
+    r"\s+(?:against|to|from)\s+"
+    r"(?:(?:the|your|an|included|remaining|monthly|free|prepaid|credit|plan)\s+)*"
+    r"(?:(?:included|free|prepaid|credit)\s+balance|allowance|quota|credits)\b"
+)
+CREDIT_PAYMENT = (
+    r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more|prepaid)\s+)?credits?\b"
+    r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also)\s+)*"
+    rf"(?:sold|purchased|bought|costs? extra|(?:billed|charged)(?!{CREDIT_DEBIT_TARGET})"
+    r"|(?:available )?for (?:purchase(?!\s+of\b)|(?:an? )?(?:extra |additional )?(?:fee|charge))"
+    r"|separately (?:billed|charged|purchased|sold|bought))\b"
+)
+PRICING_TERMS = (
+    r"\bannual|\byearly",
+    r"\bBYOK\b|bring[- ]your[- ]own|own (?:API )?keys?",
+    r"\b(?:model|LLM) provider",
+    r"\busage\b",
+    r"\bcredits?\b",
+    CREDIT_PAYMENT,
+    r"\btokens?\b",
+    r"\b(?:limits?|limited|up to)\b",
+    r"\bbeta\b",
+    r"\btrial\b",
+    r"\bpay[- ]as[- ]you[- ]go\b",
+    r"\bopen[- ]source\b",
+    r"\b(?:licen[cs]e|MIT|Apache|A?GPL|BSD|MPL)\b",
+    r"\blocal models?\b",
+    r"self-host",
+    r"\bincluded (?:in|with)\b",
+)
+LOCAL_HINT = re.compile(
+    r"\b(local(ly|-first)?|offline|self-host(ed)?|air-gap(ped)?|on-device|ollama|llama\.cpp|lm studio)\b",
+    re.IGNORECASE,
+)
+DOLLAR_AMOUNT = re.compile(r"\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)")
+
+
+def paid_amount_count(detail: str) -> int:
+    """Exclude zero-dollar tiers while retaining fractional usage prices."""
+    return sum(Decimal(amount.replace(",", "")) > 0 for amount in DOLLAR_AMOUNT.findall(detail))
+
+
+def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> bool:
+    old = str(previous.get("pricingDetail") or "").strip()
+    new = str(data.get("pricingDetail") or "").strip()
+    if not old:
+        return False
+    if data.get("pricing") == "free" and previous.get("pricing") in ("paid", "freemium"):
+        # Do not reintroduce paid plans when a product becomes free.
+        return False
+    if data.get("pricing") == "free" and previous.get("pricing") == "open-source":
+        return not new
+    # A list of paid plans alone is insufficient evidence that free access ended.
+    if previous.get("pricing") in ("free", "freemium") and data.get("pricing") == "paid":
+        return True
+    if previous.get("pricing") in VALID_PRICING and data.get("pricing") not in VALID_PRICING:
+        return True
+    if not new or (has_priced_plans(old) and not has_priced_plans(new)):
+        return True
+    # The directory also parses prose prices like "Pro costs $20/month".
+    # Reformatting a single paid plan must not hide the loss of another.
+    if paid_amount_count(new) < paid_amount_count(old):
+        return True
+    # Normalize the unit while retaining the surrounding billing terms.
+    old = USAGE_CREDITS.sub(r"\1", old)
+    new = USAGE_CREDITS.sub(r"\1", new)
+    return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
+
+
+def has_local_hint(profile: Dict[str, Any]) -> bool:
+    # The stack matcher only sees the description preview and tags.
+    preview = " ".join(str(profile.get("description") or "").split())
+    if len(preview) > 140:
+        preview = preview[:139].rsplit(" ", 1)[0]
+    tags = profile.get("tags") or []
+    return bool(LOCAL_HINT.search(" ".join([preview, *map(str, tags)])))
+
+
+def carry_over(
+    data: Dict[str, Any], previous: Optional[Dict[str, Any]], catalog_notes: str = ""
+) -> Dict[str, Any]:
+    """Preserve curated fields and context used by pricing and recommendation pages."""
     if not previous:
         return data
     for field in CURATED_FIELDS + IDENTITY_FIELDS:
         if previous.get(field):
             data[field] = previous[field]
-    became_free = data.get("pricing") == "free" and previous.get("pricing") in ("paid", "freemium")
-    if not str(data.get("pricingDetail") or "").strip() and previous.get("pricingDetail") and not became_free:
-        data["pricingDetail"] = previous["pricingDetail"]
-    elif (
-        data.get("pricing") != "free"
-        and has_priced_plans(previous.get("pricingDetail"))
-        and not has_priced_plans(data.get("pricingDetail"))
-    ):
-        data["pricingDetail"] = previous["pricingDetail"]
+    if loses_pricing_context(data, previous):
+        # Verdicts often quote plan names and prices.
+        for field in ("pricing", "pricingDetail", "verdict"):
+            if field in previous:
+                data[field] = previous[field]
+    if not LOCAL_HINT.search(catalog_notes) and has_local_hint(previous) and not has_local_hint(data):
+        for field in ("description", "tags"):
+            if field in previous:
+                data[field] = previous[field]
     if previous.get("pricing") == "open-source":
         data["pricing"] = "open-source"
+    if previous.get("lastUpdated") and {**data, "lastUpdated": previous["lastUpdated"]} == previous:
+        return previous
     return data
+
+
 CODE_HOSTS = {"github.com", "gitlab.com", "bitbucket.org", "huggingface.co", "codeberg.org"}
 
 

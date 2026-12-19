@@ -25,6 +25,7 @@ def get_tool_info(
     url: str = "",
     category: str = "",
     previous: Optional[Dict[str, Any]] = None,
+    catalog_notes: str = "",
 ):
     """Store the first profile that passes verification; otherwise keep the published one."""
     if is_locked(previous):
@@ -43,7 +44,7 @@ def get_tool_info(
             continue
         problem = verify_profile(data, url)
         if problem is None:
-            prepare_enriched_data(carry_over(strip_provenance(data), previous), slug)
+            prepare_enriched_data(carry_over(strip_provenance(data), previous, catalog_notes), slug)
             return
         logging.warning("Rejected %s profile for %s: %s (sources: %s)", name, slug, problem, data.get("sources"))
     if previous:
