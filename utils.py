@@ -139,7 +139,8 @@ PRICING_TERMS = (
     r"\bannual|\byearly",
     r"\bBYOK\b|bring[- ]your[- ]own|own (?:API )?keys?",
     r"\b(?:model|LLM) provider",
-    r"\busage\b",
+    # "Usage credits" and "credits" describe the same allowance.
+    r"\busage\b(?![\s-]+credits?\b)",
     r"\bcredits?\b",
     r"\btokens?\b",
     r"\b(?:limits?|limited|up to)\b",
