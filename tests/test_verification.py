@@ -167,6 +167,17 @@ class CarryOverTest(unittest.TestCase):
         fresh = {"pricing": "paid", "pricingDetail": "Pro ($30/month)."}
         self.assertEqual(carry_over(dict(fresh), previous), fresh)
 
+    def test_free_price_punctuation_does_not_block_new_paid_price(self):
+        for price in ("$0.", "$0.00."):
+            with self.subTest(price=price):
+                previous = {"pricingDetail": f"Free at {price} Pro ($20/mo)."}
+                fresh = {"pricingDetail": "Free $0/month, Pro ($25/mo)."}
+                self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_fractional_prices_still_count(self):
+        previous = {"pricingDetail": "Pro ($20/month) plus $0.012 per request."}
+        self.assertEqual(carry_over({"pricingDetail": "Pro ($25/month)."}, previous), previous)
+
     def test_prose_prices_survive_a_partial_plan_list(self):
         previous = {"pricingDetail": "Pro costs $20/month and Team costs $35/month."}
         fresh = {"pricingDetail": "Free ($0/month), Pro ($25/month)."}

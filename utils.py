@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import urlparse
 
@@ -155,7 +156,12 @@ LOCAL_HINT = re.compile(
     r"\b(local(ly|-first)?|offline|self-host(ed)?|air-gap(ped)?|on-device|ollama|llama\.cpp|lm studio)\b",
     re.IGNORECASE,
 )
-PAID_AMOUNT = re.compile(r"\$\s*(?!0+(?:\.0+)?(?![\d.]))\d[\d,]*(?:\.\d+)?")
+DOLLAR_AMOUNT = re.compile(r"\$\s*(\d+(?:,\d{3})*(?:\.\d+)?)")
+
+
+def paid_amount_count(detail: str) -> int:
+    """Exclude zero-dollar tiers while retaining fractional usage prices."""
+    return sum(Decimal(amount.replace(",", "")) > 0 for amount in DOLLAR_AMOUNT.findall(detail))
 
 
 def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> bool:
@@ -177,7 +183,7 @@ def loses_pricing_context(data: Dict[str, Any], previous: Dict[str, Any]) -> boo
         return True
     # The directory also parses prose prices like "Pro costs $20/month".
     # Reformatting a single paid plan must not hide the loss of another.
-    if len(PAID_AMOUNT.findall(new)) < len(PAID_AMOUNT.findall(old)):
+    if paid_amount_count(new) < paid_amount_count(old):
         return True
     return any(re.search(term, old, re.I) and not re.search(term, new, re.I) for term in PRICING_TERMS)
 
