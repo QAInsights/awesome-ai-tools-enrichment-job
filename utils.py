@@ -142,9 +142,10 @@ PRICING_TERMS = (
     r"\b(?:model|LLM) provider",
     r"\busage\b",
     r"\bcredits?\b",
-    # Included credits do not cover separate purchases or overage charges.
-    r"\b(?:extra|additional|paid|buy|purchase|pay for) credits?\b"
-    r"|\bcredits? (?:are |is |can be )?(?:billed|charged|sold|purchased|costs? extra)\b",
+    # Require a payment term. Extra credits can also be included in the plan.
+    r"\b(?:buy|purchase|pay for|charged for|paid)\s+(?:(?:extra|additional|more)\s+)?credits?\b"
+    r"|\bcredits?\s+(?:(?:can|may|must|will|are|is|be|also|separately)\s+)*"
+    r"(?:billed|charged|sold|purchased|bought|costs? extra)\b",
     r"\btokens?\b",
     r"\b(?:limits?|limited|up to)\b",
     r"\bbeta\b",

@@ -169,6 +169,17 @@ class CarryOverTest(unittest.TestCase):
                 fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits."}
                 self.assertEqual(carry_over(fresh, previous), previous)
 
+    def test_included_bonus_credits_are_not_a_charge(self):
+        previous = {"pricingDetail": "Pro ($20/mo) includes 100 additional credits."}
+        fresh = {"pricingDetail": "Pro ($25/mo) includes 100 more credits."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+
+    def test_purchase_terms_survive_changes_in_auxiliary_verbs(self):
+        previous = {"pricingDetail": "Pro ($20/mo). Credits can be purchased separately."}
+        fresh = {"pricingDetail": "Pro ($25/mo). Credits may be purchased separately."}
+        self.assertEqual(carry_over(dict(fresh), previous), fresh)
+        self.assertEqual(carry_over({"pricingDetail": "Pro ($30/mo) includes credits."}, fresh), fresh)
+
     def test_equivalent_credit_charges_allow_a_price_update(self):
         previous = {"pricingDetail": "Pro ($20/mo) includes 100 credits. Usage credits cost extra."}
         fresh = {"pricingDetail": "Pro ($25/mo) includes 100 credits. Additional credits are billed separately."}
